@@ -28,7 +28,16 @@ h1{font-size:clamp(4rem,16vw,8rem);letter-spacing:.04em;color:var(--red);margin:
 section{padding:60px 0;border-top:1px solid var(--line)}.tint{background:var(--blush)}h2{font-size:2rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px;margin-top:24px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.ph{aspect-ratio:3/4;background:var(--blush);position:relative}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{aspect-ratio:3/4;background:var(--blush);position:relative}.product-preview{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:zoom-in}.product-preview img{width:100%;height:100%;object-fit:cover;display:block}.preview-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:var(--card);color:var(--fg);font-size:.8rem;white-space:nowrap;pointer-events:none}.product-preview-fallback{display:grid;place-items:center;width:100%;height:100%;color:var(--muted)}
+.product-dialog{position:fixed;margin:auto;padding:0;width:min(920px,calc(100vw - 24px));max-width:920px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--fg)}
+.product-dialog::backdrop{background:rgba(20,14,16,.68);backdrop-filter:blur(2px)}
+.product-dialog-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);min-height:440px}
+.product-dialog-image{position:relative;min-height:440px;max-height:calc(100dvh - 80px);display:grid;place-items:center;background:var(--blush)}
+.product-dialog-image img{display:block;width:100%;height:100%;max-height:calc(100dvh - 80px);object-fit:contain}
+.product-dialog-copy{min-width:0;padding:clamp(22px,4vw,40px);display:flex;flex-direction:column;justify-content:center;gap:12px}
+.product-dialog-copy h2{overflow-wrap:anywhere}
+.dialog-close{position:absolute;top:12px;right:12px;z-index:2;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--fg);font-size:1.4rem;line-height:1;cursor:pointer}
+.dialog-close:focus-visible,.product-preview:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .tag{position:absolute;top:10px;left:10px;background:var(--fg);color:var(--bg);font-size:.75rem;padding:3px 10px;border-radius:999px}
 .info{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}.info h3{font-size:1.15rem;margin:0}.price{margin:0;color:var(--red);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:none;color:var(--fg);border-radius:8px;padding:4px 10px;font:inherit;font-size:.82rem;cursor:pointer}.chip.on{background:var(--red);border-color:var(--red);color:var(--on)}
@@ -43,6 +52,7 @@ input[type=text],input[type=number],input[type=file],input[type=email],input[typ
 .item img{width:56px;height:72px;object-fit:cover;border-radius:8px;background:var(--blush)}.item .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}.item .chip{padding:6px 12px}
 footer{padding:28px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;text-align:center}
 @media (max-width:760px){.hero{padding:52px 22px 48px}.nav nav{gap:12px;font-size:.85rem}.btn.ghost{margin:10px 0 0}}
+@media (max-width:640px){.product-dialog{width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);border-radius:14px}.product-dialog-layout{grid-template-columns:minmax(0,1fr);min-height:0}.product-dialog-image{min-height:0;height:min(42vh,360px);height:min(42dvh,360px)}.product-dialog-image img{max-height:100%}.product-dialog-copy{padding:18px;gap:10px}.product-dialog-copy h2{font-size:1.55rem}.dialog-close{top:8px;right:8px}}
 </style>
 </head>
 <body>
@@ -57,6 +67,18 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:var(--muted);font-s
 </div>
 
 <section id="collection"><div class="wrap"><h2>The lookbook</h2><p class="muted">Explore the latest pieces. Choose a size to order.</p><div id="grid" class="grid" data-dyn></div></div></section>
+
+<dialog id="productDialog" class="product-dialog" aria-labelledby="detailName">
+<button id="closeProductDialog" class="dialog-close" type="button" aria-label="Close product details">×</button>
+<div class="product-dialog-layout">
+<div class="product-dialog-image"><img id="detailImage" alt=""><span id="detailSoldOut" class="tag" hidden>Sold out</span></div>
+<div class="product-dialog-copy">
+<p class="eyebrow">V0ra piece</p><h2 id="detailName"></h2><p id="detailPrice" class="price"></p>
+<p id="detailSizeLabel" class="muted">Choose an available size</p><div id="detailSizes" class="chips"></div>
+<a id="detailOrder" class="btn full" target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/v0ra.inc_/">Order on Instagram</a>
+</div>
+</div>
+</dialog>
 
 <section id="about" class="tint"><div class="wrap narrow"><h2>Our story</h2><p>V0ra is for people who dress with intention. We bring together expressive details, easy-to-wear shapes and a little boldness, so getting dressed feels like being yourself.</p></div></section>
 
@@ -102,18 +124,28 @@ const configured=window.supabase&&!SUPABASE_URL.includes('YOUR_')&&!SUPABASE_ANO
 const db=configured?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const $=s=>document.querySelector(s);
 function h(t,a,...k){const e=document.createElement(t);for(const x in a||{}){if(x==='class')e.className=a[x];else if(x==='text')e.textContent=a[x];else if(x.startsWith('on'))e.addEventListener(x.slice(2),a[x]);else e.setAttribute(x,a[x])}k.flat().forEach(c=>{if(c instanceof Node)e.append(c);else if(c!==null&&c!==undefined)e.append(document.createTextNode(String(c)))});return e}
-let state={products:[],settings:{}},editing=null,picked=new Set(),delArm=null;
+let state={products:[],settings:{}},editing=null,picked=new Set(),delArm=null,detailProductId=null;
 document.querySelectorAll('[data-logo]').forEach(i=>i.src=LOGO);
 const okImg=u=>typeof u==='string'&&u.startsWith(SUPABASE_URL+'/storage/v1/object/public/'+BUCKET+'/');
 const money=p=>{const c=(state.settings.cur||'').trim();return(c?c+' ':'')+Number(p).toLocaleString()};
 const say=t=>{$('#msg').textContent=t};
+function setOrderLink(link,p,size){link.textContent=p.soldOut?'Sold out':'Order on Instagram'+(size?' · size '+size:'');link.classList.toggle('off',!!p.soldOut);if(p.soldOut){link.removeAttribute('href');link.setAttribute('aria-disabled','true')}else{link.href=INSTAGRAM_URL;link.removeAttribute('aria-disabled')}}
 function renderGrid(){const g=$('#grid');g.replaceChildren();
  if(!state.products.length){g.append(h('div',{class:'empty'},h('strong',{text:'New pieces are on the way'}),h('span',{text:'Check back soon, or message us to hear about the next drop.'})));return}
- state.products.forEach(p=>{let sel='';const a=h('a',{class:'btn full',target:'_blank',rel:'noopener noreferrer',href:INSTAGRAM_URL});
-  const upd=()=>{a.textContent=p.soldOut?'Sold out':'Order on Instagram'+(sel?' · size '+sel:'');a.classList.toggle('off',!!p.soldOut);if(p.soldOut)a.removeAttribute('href');else a.href=INSTAGRAM_URL};
-  const chips=h('div',{class:'chips'},(p.sizes||[]).map(s=>h('button',{class:'chip',type:'button',text:s,onclick:()=>{sel=sel===s?'':s;chips.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.textContent===sel));upd()}})));
+ state.products.forEach(p=>{let sel='';const a=h('a',{class:'btn full',target:'_blank',rel:'noopener noreferrer',href:INSTAGRAM_URL}),detailOrder=$('#detailOrder'),dialog=$('#productDialog'),dialogSizes=$('#detailSizes');
+  const syncSizes=()=>{[...chips.querySelectorAll('.chip'),...dialogSizes.querySelectorAll('.chip')].forEach(x=>{const active=x.textContent===sel;x.classList.toggle('on',active);x.setAttribute('aria-pressed',String(active))})};
+  const upd=()=>{setOrderLink(a,p,sel);if(detailProductId===p.id)setOrderLink(detailOrder,p,sel)};
+  const chips=h('div',{class:'chips'},(p.sizes||[]).map(s=>h('button',{class:'chip',type:'button','aria-pressed':'false',text:s,onclick:()=>{sel=sel===s?'':s;syncSizes();upd()}})));
+  const showDetails=()=>{detailProductId=p.id;$('#detailImage').src=p.img;$('#detailImage').alt=p.name;$('#detailName').textContent=p.name;$('#detailPrice').textContent=money(p.price);$('#detailSoldOut').hidden=!p.soldOut;
+   const sizes=p.sizes||[];$('#detailSizeLabel').hidden=!sizes.length;dialogSizes.hidden=!sizes.length;
+   dialogSizes.replaceChildren(...sizes.map(s=>h('button',{class:'chip'+(sel===s?' on':''),type:'button','aria-pressed':String(sel===s),text:s,onclick:()=>{sel=sel===s?'':s;syncSizes();upd()}})));
+   setOrderLink(detailOrder,p,sel);dialog.showModal()};
+  const preview=h('button',{class:'product-preview',type:'button','aria-label':'View details for '+p.name,onclick:showDetails},okImg(p.img)?h('img',{src:p.img,alt:'',loading:'lazy'}):h('span',{class:'product-preview-fallback',text:'Photo unavailable'}),h('span',{class:'preview-hint',text:'View details'}));
   upd();
-  g.append(h('article',{class:'card'},h('div',{class:'ph'},okImg(p.img)?h('img',{src:p.img,alt:p.name,loading:'lazy'}):'',p.soldOut?h('span',{class:'tag',text:'Sold out'}):''),h('div',{class:'info'},h('h3',{text:p.name}),h('p',{class:'price',text:money(p.price)}),chips,a)))})}
+  g.append(h('article',{class:'card'},h('div',{class:'ph'},preview,p.soldOut?h('span',{class:'tag',text:'Sold out'}):''),h('div',{class:'info'},h('h3',{text:p.name}),h('p',{class:'price',text:money(p.price)}),chips,a)))})}
+$('#closeProductDialog').onclick=()=>$('#productDialog').close();
+$('#productDialog').addEventListener('click',e=>{if(e.target===$('#productDialog'))$('#productDialog').close()});
+$('#productDialog').addEventListener('close',()=>{detailProductId=null});
 async function loadStore(){if(!db)return;
  const [productsResult,settingsResult]=await Promise.all([
   db.from('products').select('id,name,price,sizes,image_path,sold_out').order('created_at',{ascending:false}),
