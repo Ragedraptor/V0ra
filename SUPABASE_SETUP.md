@@ -1,4 +1,4 @@
-# Vora setup and publishing
+# V0ra setup and publishing
 
 The public storefront is a static site and can be hosted on GitHub Pages. Supabase provides the private admin login, product database and image storage. The admin password is never stored in the website source.
 
