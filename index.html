@@ -173,7 +173,7 @@ function bindAdmin(){
    const{error}=await db.from('products').upsert(record);if(error){if(uploadedPath)await db.storage.from(BUCKET).remove([uploadedPath]);throw error}
    if(cur&&cur.imagePath&&cur.imagePath!==imagePath){const{error:photoError}=await db.storage.from(BUCKET).remove([cur.imagePath]);if(photoError)say('Piece saved, but the previous photo could not be removed: '+photoError.message)}
    resetForm();await loadStore();say('Piece saved.')}catch(err){say('Could not save piece: '+err.message)}};
- $('#bSet').onclick=async()=>{const record={id:1,currency:$('#sCur').value.trim(),whatsapp:$('#sWa').value.trim(),instagram:$('#sIg').value.trim(),email:$('#sEm').value.trim()};
+ $('#bSet').onclick=async()=>{const record={id:1,currency:$('#sCur').value.trim()};
   try{const{error}=await db.from('shop_settings').upsert(record);if(error)throw error;await loadStore();say('Shop settings saved.')}catch(err){say('Could not save settings: '+err.message)}};
  renderChips()
 }
