@@ -13,6 +13,13 @@ create table if not exists public.products (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.style_posts (
+  id uuid primary key default gen_random_uuid(),
+  caption text not null default '' check (char_length(caption) <= 160),
+  image_path text not null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.shop_settings (
   id integer primary key check (id = 1),
   currency text not null default ''
@@ -20,6 +27,7 @@ create table if not exists public.shop_settings (
 
 alter table public.admin_users enable row level security;
 alter table public.products enable row level security;
+alter table public.style_posts enable row level security;
 alter table public.shop_settings enable row level security;
 
 drop policy if exists "Admins can read their own membership" on public.admin_users;
@@ -56,6 +64,35 @@ create policy "Admins can delete products"
     select 1 from public.admin_users where user_id = (select auth.uid())
   ));
 
+drop policy if exists "Anyone can read style photos" on public.style_posts;
+create policy "Anyone can read style photos"
+  on public.style_posts for select to anon, authenticated
+  using (true);
+
+drop policy if exists "Admins can insert style photos" on public.style_posts;
+create policy "Admins can insert style photos"
+  on public.style_posts for insert to authenticated
+  with check (exists (
+    select 1 from public.admin_users where user_id = (select auth.uid())
+  ));
+
+drop policy if exists "Admins can update style photos" on public.style_posts;
+create policy "Admins can update style photos"
+  on public.style_posts for update to authenticated
+  using (exists (
+    select 1 from public.admin_users where user_id = (select auth.uid())
+  ))
+  with check (exists (
+    select 1 from public.admin_users where user_id = (select auth.uid())
+  ));
+
+drop policy if exists "Admins can delete style photos" on public.style_posts;
+create policy "Admins can delete style photos"
+  on public.style_posts for delete to authenticated
+  using (exists (
+    select 1 from public.admin_users where user_id = (select auth.uid())
+  ));
+
 drop policy if exists "Anyone can read shop settings" on public.shop_settings;
 create policy "Anyone can read shop settings"
   on public.shop_settings for select to anon, authenticated
@@ -78,8 +115,8 @@ create policy "Admins can update shop settings"
     select 1 from public.admin_users where user_id = (select auth.uid())
   ));
 
-grant select on public.products, public.shop_settings to anon, authenticated;
-grant insert, update, delete on public.products, public.shop_settings to authenticated;
+grant select on public.products, public.style_posts, public.shop_settings to anon, authenticated;
+grant insert, update, delete on public.products, public.style_posts, public.shop_settings to authenticated;
 grant select on public.admin_users to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
